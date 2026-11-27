@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>아틀란티스 탐사대 (ATLANTIS EXPEDITION)</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -122,6 +123,10 @@
 
       <!-- Teacher Settings & Log Quick Buttons -->
       <div class="flex items-center gap-2">
+        <button type="button" onclick="openQrModal()" class="text-xs sm:text-sm bg-parchment hover:bg-white text-ocean-dark border border-gold px-3 py-1.5 rounded-lg font-extrabold transition flex items-center gap-1.5 shadow">
+          <span>📱</span>
+          <span>접속 QR</span>
+        </button>
         <button type="button" onclick="switchToHqBoard()" class="text-xs sm:text-sm bg-gold hover:bg-gold-light text-ocean-dark border border-parchment-light px-3 py-1.5 rounded-lg font-extrabold transition flex items-center gap-1.5 shadow">
           <span>📺</span>
           <span>전자칠판 현황판</span>
@@ -154,7 +159,7 @@
   </div>
 
   <!-- Main Content Container -->
-  <main id="app-container" class="max-w-6xl mx-auto px-4 py-6 sm:py-10">
+  <main id="app-container" class="max-w-7xl mx-auto px-4 py-6 sm:py-10">
     <!-- Dynamic Stage Views Injected Here -->
   </main>
 
@@ -211,6 +216,49 @@
       </div>
       <div id="teacher-modal-body" class="p-5 space-y-4">
         <!-- PIN Gate or Settings Panel -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Student Access QR Code -->
+  <div id="modal-qr" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6">
+    <div class="bg-parchment border-4 border-gold rounded-3xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="bg-ocean px-5 py-4 flex items-center justify-between border-b-2 border-gold">
+        <div>
+          <span class="text-xs font-cinzel text-gold tracking-widest block">STUDENT ACCESS QR CODE</span>
+          <h3 class="text-lg sm:text-xl font-extrabold text-parchment-light">📱 아틀란티스 탐사대 접속 QR</h3>
+        </div>
+        <button type="button" onclick="closeModal('modal-qr')" class="text-parchment-light hover:text-gold text-2xl font-bold px-2">&times;</button>
+      </div>
+      <div class="p-6 space-y-4 text-center">
+        <p class="text-xs sm:text-sm font-bold text-ocean">
+          태블릿·스마트폰 카메라로 아래 QR코드를 스캔하면<br/>아틀란티스 탐사대 페이지로 바로 입장합니다.
+        </p>
+
+        <!-- QR Code Canvas Box -->
+        <div class="bg-white p-5 rounded-2xl border-4 border-ocean inline-flex items-center justify-center shadow-inner mx-auto">
+          <div id="qr-code-target"></div>
+        </div>
+
+        <!-- Editable URL Input (for local file / custom hosted link) -->
+        <div class="bg-parchment-light border border-ocean/25 rounded-xl p-3 text-left space-y-2">
+          <label class="block text-xs font-extrabold text-ocean">🔗 연결 주소 (URL 수정 시 QR 자동 갱신)</label>
+          <div class="flex gap-1.5">
+            <input type="text" id="qr-url-input" oninput="renderQrCodeImage()"
+              placeholder="https://..."
+              class="flex-1 px-3 py-2 rounded-lg border border-ocean/40 bg-white text-xs font-mono text-ocean focus:outline-none focus:border-gold" />
+            <button type="button" onclick="copyQrUrl()" class="bg-ocean hover:bg-ocean-light text-gold-light text-xs font-extrabold px-3 py-2 rounded-lg shrink-0 transition">
+              복사
+            </button>
+          </div>
+          <p id="qr-local-warning" class="hidden text-[11px] text-amber-800 font-bold leading-snug">
+            💡 현재 미리보기/로컬 주소입니다. 학생 기기에서 접속하려면 웹에 배포한 뒤 해당 주소를 위 칸에 붙여넣어 주세요!
+          </p>
+        </div>
+
+        <button type="button" onclick="closeModal('modal-qr')" class="w-full bg-ocean hover:bg-ocean-light text-gold-light font-extrabold py-3 rounded-xl border border-gold transition">
+          닫기
+        </button>
       </div>
     </div>
   </div>
@@ -683,10 +731,12 @@
       const container = document.getElementById('app-container');
 
       if (state.viewMode === 'hq_board') {
+        container.className = 'w-full max-w-[1920px] mx-auto px-2 sm:px-4 py-3 sm:py-4';
         container.innerHTML = renderHqDashboard();
         startHqTimerTicker();
         return;
       } else {
+        container.className = 'max-w-7xl mx-auto px-4 py-6 sm:py-10';
         clearInterval(hqTimerInterval);
       }
 
@@ -737,7 +787,7 @@
 
       // Atlantis Sacred Crown & Temple Emblem SVG for the Top (Stage 7) Capstone
       const atlantisCrownSvg = (unlocked) => `
-        <svg viewBox="0 0 64 44" class="w-11 h-8 sm:w-14 sm:h-9 mx-auto transition-all duration-500 ${unlocked ? 'text-gold drop-shadow-[0_0_8px_rgba(212,175,55,0.85)] scale-110' : 'text-slate-500/60'}">
+        <svg viewBox="0 0 64 44" class="w-9 h-6 xl:w-11 xl:h-7 mx-auto transition-all duration-500 ${unlocked ? 'text-gold drop-shadow-[0_0_8px_rgba(212,175,55,0.85)] scale-105' : 'text-slate-500/60'}">
           <!-- Temple Pediment / Crown -->
           <polygon points="32,3 6,17 58,17" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
           <circle cx="32" cy="11.5" r="2.5" fill="currentColor"/>
@@ -768,11 +818,11 @@
           }
 
           const isComplete = clearedCount === 7;
-          let depthText = '0 m (출항 대기)';
+          let depthText = '출항 대기';
           if (isComplete) {
-            depthText = '0 m ✨ 도시 부상!';
+            depthText = '✨ 부상 완료';
           } else if (highestActiveOrCleared > 0) {
-            depthText = `${STAGES_META[highestActiveOrCleared].depth} · 제${highestActiveOrCleared}관문`;
+            depthText = `제${highestActiveOrCleared}관문`;
           }
 
           // Render blocks from Top (7) down to Bottom (1) so they stack visually from bottom to top!
@@ -787,35 +837,31 @@
 
               if (status === 'cleared') {
                 blockCls = isTopStage
-                  ? 'bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 border-gold text-ocean-dark shadow-[0_0_15px_rgba(212,175,55,0.55)]'
+                  ? 'bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 border-gold text-ocean-dark shadow-[0_0_12px_rgba(212,175,55,0.55)]'
                   : 'bg-gradient-to-r from-amber-100 to-amber-200 border-gold text-ocean-dark shadow-sm';
                 statusPill = isTopStage
-                  ? '<span class="px-2 py-0.5 rounded-full bg-red-700 text-white text-[10px] sm:text-[11px] font-extrabold">👑 부상 완료</span>'
-                  : '<span class="px-2 py-0.5 rounded-full bg-red-700 text-white text-[10px] sm:text-[11px] font-extrabold">인장</span>';
+                  ? '<span class="px-1.5 py-0.5 rounded bg-red-700 text-white text-[10px] font-extrabold shrink-0">👑 완료</span>'
+                  : '<span class="px-1.5 py-0.5 rounded bg-red-700 text-white text-[10px] font-extrabold shrink-0">인장</span>';
               } else if (status === 'active') {
                 blockCls = isTopStage
                   ? 'bg-gradient-to-r from-cyan-950 via-teal-900 to-cyan-950 border-gold text-gold-light ring-2 ring-gold/60 shadow-lg'
-                  : 'bg-cyan-950/95 border-cyan-400 text-cyan-100 ring-2 ring-cyan-400/50 shadow-md';
-                statusPill = '<span class="px-2 py-0.5 rounded-full bg-cyan-400 text-ocean-dark text-[10px] sm:text-[11px] font-extrabold animate-pulse">도전 중</span>';
+                  : 'bg-cyan-950/95 border-cyan-400 text-cyan-100 ring-1 ring-cyan-400/60 shadow-md';
+                statusPill = '<span class="px-1.5 py-0.5 rounded bg-cyan-400 text-ocean-dark text-[10px] font-extrabold animate-pulse shrink-0">도전</span>';
               } else {
                 blockCls = isTopStage
                   ? 'bg-ocean-dark/90 border-gold/45 text-gold/75 hover:border-gold hover:text-gold-light'
                   : 'bg-ocean-dark/65 border-slate-600/70 text-slate-400 hover:border-gold/50 hover:text-parchment-light';
-                statusPill = '<span class="px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-400 text-[10px] sm:text-[11px] font-bold">미도달</span>';
+                statusPill = '<span class="px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 text-[10px] font-bold shrink-0">대기</span>';
               }
 
               if (isTopStage) {
                 return `
                   <button type="button" onclick="cycleHqStageStatus(${teamId}, 7)"
                     title="최종 제7관문 · 터치하여 상태 변경"
-                    class="w-full rounded-t-2xl rounded-b-lg border-2 p-2.5 sm:p-3 transition transform active:scale-95 flex flex-col items-center justify-center gap-1 relative overflow-hidden ${blockCls}">
-                    <div class="w-full flex items-center justify-between text-[11px] font-extrabold">
-                      <span class="px-1.5 py-0.5 rounded bg-ocean text-gold text-[10px]">최종 7관문</span>
-                      <span class="font-cinzel opacity-80">${meta.depth}</span>
-                    </div>
+                    class="w-full rounded-t-xl rounded-b-md border-2 p-2 transition transform active:scale-95 flex flex-col items-center justify-center gap-1 relative overflow-hidden ${blockCls}">
                     ${atlantisCrownSvg(status === 'cleared' || status === 'active')}
-                    <div class="w-full flex items-center justify-between gap-1 mt-0.5">
-                      <span class="font-extrabold text-xs sm:text-sm truncate">🏛️ ${meta.title}</span>
+                    <div class="w-full flex items-center justify-between gap-1">
+                      <span class="font-extrabold text-xs xl:text-[13px] truncate">7. ${meta.title}</span>
                       ${statusPill}
                     </div>
                   </button>
@@ -825,68 +871,56 @@
               return `
                 <button type="button" onclick="cycleHqStageStatus(${teamId}, ${s})"
                   title="제${s}관문 · 터치하여 상태 변경"
-                  class="w-full rounded-lg border-2 px-3 py-2 transition transform active:scale-95 flex items-center justify-between gap-1.5 ${blockCls}">
+                  class="w-full rounded-lg border-2 px-2 py-1.5 transition transform active:scale-95 flex items-center justify-between gap-1 ${blockCls}">
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span class="w-5 h-5 rounded-full ${status === 'cleared' ? 'bg-ocean text-gold' : 'bg-slate-700/80 text-slate-200'} text-[11px] font-extrabold flex items-center justify-center shrink-0">
                       ${s}
                     </span>
-                    <span class="font-extrabold text-xs sm:text-sm truncate">${meta.title}</span>
+                    <span class="font-extrabold text-xs xl:text-[13px] truncate">${meta.title}</span>
                   </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="font-cinzel text-[10px] opacity-75 hidden xl:inline">${meta.depth}</span>
-                    ${statusPill}
-                  </div>
+                  ${statusPill}
                 </button>
               `;
             })
             .join('');
 
           return `
-            <div class="bg-parchment border-4 ${isComplete ? 'border-gold ring-4 ring-gold/45' : 'border-ocean'} rounded-3xl shadow-2xl overflow-hidden flex flex-col justify-between">
+            <div class="bg-parchment border-3 ${isComplete ? 'border-gold ring-4 ring-gold/45' : 'border-ocean'} rounded-2xl shadow-xl overflow-hidden flex flex-col justify-between min-w-0">
               <!-- Team Pillar Header -->
-              <div class="bg-ocean px-2.5 py-2.5 border-b-2 border-gold text-center space-y-1.5">
+              <div class="bg-ocean px-2.5 py-2 border-b-2 border-gold text-center space-y-1">
                 <div class="flex items-center justify-center gap-1.5">
                   <span class="w-6 h-6 rounded-full bg-gold text-ocean-dark font-extrabold text-xs flex items-center justify-center shrink-0 shadow">
                     ${teamId}
                   </span>
                   <button type="button" onclick="renameHqTeam(${teamId})" title="클릭하여 모둠명 수정"
-                    class="group inline-flex items-center gap-1 max-w-[130px]">
-                    <span class="text-xs sm:text-sm font-extrabold text-parchment-light group-hover:text-gold transition truncate">
+                    class="group inline-flex items-center gap-1 min-w-0">
+                    <span class="text-xs xl:text-sm font-extrabold text-parchment-light group-hover:text-gold transition truncate">
                       ${escapeHtml(team.name)}
                     </span>
-                    <span class="text-[11px] text-gold/70 group-hover:text-gold shrink-0">✎</span>
                   </button>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-center gap-1 text-[10px]">
-                  <span class="bg-ocean-dark text-gold-light border border-gold/40 px-1.5 py-0.5 rounded-full font-bold">
+                <div class="flex items-center justify-center gap-1 text-[11px]">
+                  <span class="bg-ocean-dark text-gold-light border border-gold/40 px-2 py-0.5 rounded-full font-bold whitespace-nowrap">
                     ${depthText}
                   </span>
-                  <span class="bg-gold text-ocean-dark px-1.5 py-0.5 rounded-full font-extrabold">
+                  <span class="bg-gold text-ocean-dark px-2 py-0.5 rounded-full font-extrabold whitespace-nowrap">
                     ${clearedCount}/7층
                   </span>
-                  ${
-                    team.atHq && !isComplete
-                      ? '<span class="bg-amber-400 text-ocean-dark font-extrabold px-1.5 py-0.5 rounded-full animate-bounce shadow">⛺ 본부 도착!</span>'
-                      : ''
-                  }
                 </div>
+                ${
+                  team.atHq && !isComplete
+                    ? '<div class="bg-amber-400 text-ocean-dark font-extrabold text-[10px] px-2 py-0.5 rounded-full animate-bounce shadow inline-block">⛺ 본부 도착!</div>'
+                    : ''
+                }
               </div>
 
               <!-- Vertical Pillar Stack (Bottom 1 -> Top 7) -->
               <div class="p-2 bg-gradient-to-t from-[#061A21] via-[#0B2C36] to-[#114250] flex-1 flex flex-col justify-end gap-1 relative">
-                <!-- Subtle Water Depth Rising Indicator -->
-                <div class="text-center text-[9px] font-cinzel tracking-wider text-gold/70 pb-0.5">
-                  ▲ SURFACE (0 m) ▲
-                </div>
-
                 ${pillarBlocksHtml}
-
                 <!-- Pillar Stone Pedestal Base -->
-                <div class="mt-1 pt-1 border-t-4 border-gold/70 bg-ocean-dark/95 rounded-b-xl px-1.5 py-1 text-center">
-                  <span class="text-[9px] font-cinzel tracking-wider text-gold font-bold">
-                    ▼ SEAFLOOR (-1000 m) ▼
-                  </span>
+                <div class="mt-1 pt-0.5 border-t-2 border-gold/70 bg-ocean-dark/95 rounded-b-lg px-1 py-0.5 text-center">
+                  <span class="text-[9px] font-cinzel tracking-wider text-gold font-bold">SEAFLOOR</span>
                 </div>
               </div>
 
@@ -897,7 +931,7 @@
                     .map(
                       (n) => `
                     <button type="button" onclick="setTeamProgressUpTo(${teamId}, ${n})"
-                      class="h-6 rounded font-extrabold border text-[10px] transition ${
+                      class="h-6 rounded font-extrabold border text-[11px] transition ${
                         clearedCount >= n
                           ? 'bg-ocean text-gold border-ocean'
                           : 'bg-white hover:bg-gold/40 text-ocean border-ocean/30'
@@ -908,11 +942,11 @@
                 </div>
                 <div class="flex items-center justify-between gap-1">
                   <button type="button" onclick="approveNextStageForTeam(${teamId})"
-                    class="flex-1 bg-emerald-800 hover:bg-emerald-700 text-white font-extrabold px-1.5 py-1.5 rounded-lg shadow transition text-center text-[11px]">
+                    class="flex-1 bg-emerald-800 hover:bg-emerald-700 text-white font-extrabold px-1.5 py-1.5 rounded-lg shadow transition text-center text-[11px] whitespace-nowrap">
                     ✓ 다음 승인
                   </button>
                   <button type="button" onclick="resetSingleHqTeam(${teamId})"
-                    class="text-slate-600 hover:text-red-700 font-bold px-1.5 py-1.5 rounded hover:bg-red-100/70 transition text-[11px]">
+                    class="text-slate-600 hover:text-red-700 font-bold px-1.5 py-1.5 rounded-lg hover:bg-red-100/70 transition text-[11px] whitespace-nowrap">
                     초기화
                   </button>
                 </div>
@@ -923,43 +957,36 @@
         .join('');
 
       return `
-        <div class="space-y-5">
-          <!-- Top Control Bar for Electronic Whiteboard -->
-          <div class="bg-ocean border-4 border-gold rounded-3xl p-5 sm:p-6 shadow-2xl text-parchment-light flex flex-col lg:flex-row items-center justify-between gap-4">
-            <div class="text-center lg:text-left">
-              <div class="inline-flex items-center gap-2 bg-ocean-dark border border-gold/60 px-3 py-1 rounded-full text-gold text-xs font-cinzel tracking-widest mb-1.5">
-                <span>EXPEDITION HEADQUARTERS · PILLAR TELEMETRY</span>
-              </div>
-              <h1 class="text-2xl sm:text-3xl font-extrabold text-gold-light tracking-wide">
-                아틀란티스 탐사 본부 실시간 현황판
+        <div class="space-y-3">
+          <!-- Compact Top Control Bar for Electronic Whiteboard -->
+          <div class="bg-ocean border-2 border-gold rounded-2xl px-4 py-2.5 shadow-xl text-parchment-light flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="bg-ocean-dark border border-gold/60 px-2.5 py-0.5 rounded-full text-gold text-[11px] font-cinzel tracking-widest">
+                ATLANTIS HQ
+              </span>
+              <h1 class="text-lg sm:text-2xl font-extrabold text-gold-light tracking-wide">
+                아틀란티스 탐사 본부 실시간 현황판 (7개 모둠)
               </h1>
-              <p class="text-xs sm:text-sm text-parchment-dark/90 mt-1">
-                아래 <strong class="text-gold-light">제1관문부터 위쪽 제7관문(아틀란티스 신전 문양)</strong>까지 기둥을 쌓아 올리세요! 칸을 터치하면 상태가 전환됩니다.
-              </p>
+              <span class="hidden md:inline text-xs text-parchment-dark/90">
+                · 아래 1관문부터 위쪽 7관문(아틀란티스 신전)까지 기둥을 쌓아 올리세요!
+              </span>
             </div>
-
-          <!-- 7 Teams Vertical Pillars Grid -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2.5">
-            ${teamPillarsHtml}
+            <div class="flex items-center gap-2 text-xs">
+              <button type="button" onclick="openQrModal()" class="bg-gold hover:bg-gold-light text-ocean-dark px-3 py-1.5 rounded-lg font-extrabold transition shadow">
+                📱 접속 QR
+              </button>
+              <button type="button" onclick="resetAllHqTeams()" class="bg-red-950 hover:bg-red-900 text-red-200 border border-red-500/50 px-3 py-1.5 rounded-lg font-bold transition">
+                🔄 전체 초기화
+              </button>
+              <button type="button" onclick="switchToStudentMode()" class="bg-parchment hover:bg-gold text-ocean-dark px-3 py-1.5 rounded-lg font-extrabold transition shadow">
+                🧭 학생 화면
+              </button>
+            </div>
           </div>
 
-          <!-- Bottom Legend & Mode Switch -->
-          <div class="bg-ocean-dark/90 border border-gold/40 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-parchment-light">
-            <div class="flex flex-wrap items-center gap-3">
-              <span class="font-bold text-gold">기둥 상태 범례:</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600">미도달</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-cyan-400 text-ocean-dark font-extrabold">도전 중</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-red-700 text-white font-extrabold">인장 완료</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-gold text-ocean-dark font-extrabold">🏛️ 7관문: 아틀란티스 신전 문양</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="resetAllHqTeams()" class="bg-red-950 hover:bg-red-900 text-red-200 border border-red-500/50 px-3.5 py-2 rounded-xl font-bold text-xs transition">
-                🔄 7개 모둠 전체 초기화
-              </button>
-              <button type="button" onclick="switchToStudentMode()" class="bg-parchment hover:bg-gold text-ocean-dark px-4 py-2 rounded-xl font-extrabold text-xs transition shadow">
-                🧭 학생용 탐사 화면으로 돌아가기
-              </button>
-            </div>
+          <!-- 7 Teams All-in-One Row Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2 xl:gap-2.5">
+            ${teamPillarsHtml}
           </div>
         </div>
       `;
@@ -2523,6 +2550,61 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    /* =========================================================================
+       QR CODE GENERATOR MODAL
+       ========================================================================= */
+    const DEFAULT_PUBLIC_URL = 'https://41564.netlify.app/';
+
+    function openQrModal() {
+      const input = document.getElementById('qr-url-input');
+      const warn = document.getElementById('qr-local-warning');
+      if (input) {
+        input.value = DEFAULT_PUBLIC_URL;
+        if (warn) {
+          warn.classList.add('hidden');
+        }
+      }
+      openModal('modal-qr');
+      renderQrCodeImage();
+    }
+
+    function renderQrCodeImage() {
+      const target = document.getElementById('qr-code-target');
+      const input = document.getElementById('qr-url-input');
+      if (!target || !input) return;
+      const urlText = input.value.trim() || DEFAULT_PUBLIC_URL;
+      target.innerHTML = '';
+      try {
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(target, {
+            text: urlText,
+            width: 220,
+            height: 220,
+            colorDark: '#08222B',
+            colorLight: '#FFFFFF',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } else {
+          target.innerHTML = '<div class="p-4 text-xs text-red-700 font-bold">QR 라이브러리를 불러오는 중입니다. 잠시 후 다시 열어주세요.</div>';
+        }
+      } catch (e) {
+        target.innerHTML = '<div class="p-4 text-xs text-red-700 font-bold">주소가 너무 길거나 올바르지 않습니다.</div>';
+      }
+    }
+
+    function copyQrUrl() {
+      const input = document.getElementById('qr-url-input');
+      if (!input) return;
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('접속 주소가 클립보드에 복사되었습니다!', 'success');
+      } catch (e) {
+        showToast('주소 복사에 실패했습니다. 직접 선택해 복사해주세요.', 'error');
+      }
     }
 
     // Boot App
